@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import platform
 import sys
 import time
@@ -22,6 +23,20 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("outputs/benchmark.json"))
     args = parser.parse_args()
     detector = YoloDetector(args.model, confidence=args.confidence)
+    try:
+        import psutil
+
+        process = psutil.Process()
+        peak_memory_mb = process.memory_info().rss / (1024 * 1024)
+    except ImportError:
+        process = None
+        peak_memory_mb = None
+    try:
+        import torch
+
+        torch_device = "CUDA" if torch.cuda.is_available() else "CPU"
+    except ImportError:
+        torch_device = "unknown"
     count = 0
     detections = 0
     elapsed = 0.0
@@ -38,6 +53,10 @@ def main():
             elapsed += time.perf_counter() - started
             detections += len(items)
             count += 1
+            if process is not None:
+                peak_memory_mb = max(
+                    peak_memory_mb, process.memory_info().rss / (1024 * 1024)
+                )
     report = {
         "video": str(args.video),
         "model": args.model,
@@ -50,8 +69,11 @@ def main():
         "detections": detections,
         "python": platform.python_version(),
         "platform": platform.platform(),
-        "memory_mb": None,
-        "memory_note": "Install psutil to report process RSS; not measured in this run.",
+        "processor": platform.processor(),
+        "logical_cpu_count": os.cpu_count(),
+        "torch_device": torch_device,
+        "peak_process_rss_mb": peak_memory_mb,
+        "memory_note": "Peak process RSS, including Python and model runtime.",
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")

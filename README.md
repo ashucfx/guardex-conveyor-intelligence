@@ -12,13 +12,22 @@ Modular CCTV conveyor monitoring prototype for unique object counting and indepe
 - Independent belt texture optical flow with object masking, confidence and unreliable states.
 - Reproducible CCTV-style simulation with ground truth stored separately.
 
+## Model setup
+
+The detector adapter loads Ultralytics YOLO weights from the sidebar model path. On a connected host, `yolov8n.pt` can be fetched by Ultralytics on first use. For an offline setup, download the official file into `data/yolov8n.pt` and enter that path. Model files are excluded from Git. The tested COCO-pretrained weights did **not** detect the generated package shapes in the first 60 frames at confidence 0.20; site object data and a suitable trained detector are required for meaningful counts.
+
+```powershell
+python -m pip install -e .[detection]
+Invoke-WebRequest -Uri https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8n.pt -OutFile data/yolov8n.pt
+```
+
 ## Demo preview and screenshots
 
 The image below is an unannotated frame from the reproducible simulator; it is not a screenshot of inferred measurements. Generate the combined run/decelerate/stop/restart footage with `python scripts/generate_demo.py --scenario demo --frames 360`.
 
 ![Frame from the generated 640 by 480 CCTV simulation](docs/demo_preview.jpg)
 
-[Download the generated demo clip](data/demo.mp4). The application server started, but browser inspection stopped after the existing assessment browser displayed a warning against switching windows. No screenshot of the live application is included.
+The generated clip is produced locally by the command above and is ignored by Git. The application server started, but browser inspection stopped after the existing assessment browser displayed a warning against switching windows. No screenshot of the live application is included.
 
 ## Architecture
 
@@ -59,19 +68,19 @@ Belt speed is measured independently from sparse Lucas–Kanade flow in a dedica
 
 ## Simulation, testing and benchmarks
 
-`python scripts/generate_demo.py --frames 360 --scenario demo` writes `data/demo.mp4` and a separate `data/demo_truth.json`; profiles cover 19 conditions including acceleration, deceleration, stoppage, touching/irregular spacing, occlusion, lighting, object slip and low texture. Generated media is ignored by Git. Truth is used only in evaluation and never read by the app. The current suite reports 40 passing tests. Run `python scripts/evaluate_simulation.py data/demo.mp4 data/demo_truth.json` to create oracle-box synthetic metrics. The measured belt-flow microbenchmark and scenario accuracy are documented in [testing results](docs/testing.md); full detector FPS and real-footage accuracy have not been measured. `python scripts/benchmark.py data/demo.mp4 --model yolov8n.pt` records inference throughput when detector dependencies and weights are available. Synthetic and real footage results must be reported separately.
+`python scripts/generate_demo.py --frames 360 --scenario demo` writes `data/demo.mp4` and a separate `data/demo_truth.json`; profiles cover 19 conditions including acceleration, deceleration, stoppage, touching/irregular spacing, occlusion, lighting, object slip and low texture. Generated media is ignored by Git. Truth is used only in evaluation and never read by the app. The current suite reports 40 passing tests. Run `python scripts/evaluate_simulation.py data/demo.mp4 data/demo_truth.json` to create oracle-box synthetic metrics. The measured belt-flow microbenchmark, synthetic scenario metrics and detector benchmark are documented in [testing results](docs/testing.md). `python scripts/benchmark.py data/demo.mp4 --model data/yolov8n.pt` records inference throughput. Real-footage accuracy has not been measured. Synthetic and real footage results must be reported separately.
 
 ## Performance and edge deployment
 
-The benchmark script records observed inference FPS, input resolution, Python/platform and detector workload to JSON. No hardware inventory or benchmark could be collected in this environment. CPU-only deployment, camera driver compatibility, thermal behavior, long-running memory use and dropped-frame behavior remain to be measured on the target edge device. Use an exported compact model only after measuring accuracy against site data.
+The detector benchmark ran on the generated 640×480 clip with YOLOv8n and CPU-only Torch: 9.29 inference FPS and 421.5 MB peak process RSS over 60 frames, with zero detections at confidence 0.20. This is slower than the clip’s 30 FPS and shows the model/footage mismatch. The separate oracle-box estimator benchmark is not detector performance. CPU-only deployment, camera driver compatibility, thermal behavior, long-running memory use and dropped-frame behavior remain to be measured on a target edge device.
 
 ## Limitations and next steps
 
-The included IoU tracker is a lightweight baseline, not ByteTrack; touching objects and longer occlusions can cause ID switches. The bundled simulator and dashboard do not constitute validation on real CCTV. Homography requires known belt-plane control points. Next steps are a ByteTrack integration, detector fine-tuning or model selection on site objects, precision/recall and MAE/RMSE evaluation, live footage validation, deployable calibration tooling and target-device benchmarking.
+The included IoU tracker is a lightweight baseline, not ByteTrack; touching objects and longer occlusions can cause ID switches. COCO YOLOv8n did not detect the simulated package shapes in the measured 60-frame sample, so the dashboard cannot count or track those objects with the current weights. The synthetic oracle-box metrics measure components, not the detector/application. Homography requires known belt-plane control points. Next steps are a ByteTrack integration, detector fine-tuning or model selection on site objects, precision/recall and MAE/RMSE evaluation, live footage validation, deployable calibration tooling and target-device benchmarking.
 
 ## Repository layout
 
-`src/` separates acquisition, detection, tracking, counting and estimation. `configs/default.yaml` holds initial settings. `scripts/` contains simulation tools; `docs/` records architecture and calibration. No application screenshot or real benchmark is included yet.
+`src/` separates acquisition, detection, tracking, counting and estimation. `configs/default.yaml` holds initial settings. `scripts/` contains simulation and evaluation tools; `docs/` records architecture, calibration and actual benchmark output. No live application screenshot or real-footage benchmark is included.
 
 ## License
 
