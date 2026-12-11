@@ -6,7 +6,7 @@ Modular CCTV conveyor monitoring prototype for unique object counting and indepe
 
 ## Features
 
-- Timestamped camera/file input, ROI-limited YOLO detection and persistent baseline IoU tracking.
+- Timestamped camera/file input, ROI-limited color segmentation for the controlled demo, optional YOLO detection and persistent baseline IoU tracking.
 - Hysteretic virtual-line crossing counter with per-ID duplicate suppression.
 - Homography-based ground-plane object speed component.
 - Independent belt texture optical flow with object masking, confidence and unreliable states.
@@ -23,11 +23,11 @@ Invoke-WebRequest -Uri https://github.com/ultralytics/assets/releases/download/v
 
 ## Demo preview and screenshots
 
-The image below is an unannotated frame from the reproducible simulator; it is not a screenshot of inferred measurements. Generate the combined run/decelerate/stop/restart footage with `python scripts/generate_demo.py --scenario demo --frames 360`.
+The image below is a frame from the image-derived color detector run. Boxes, IDs, count, object speeds, belt speed and processing FPS come from the measurement pipeline; the script does not read simulator truth. Generate the combined run/decelerate/stop/restart footage with `python scripts/generate_demo.py --scenario demo --frames 360`, then run the pipeline with the command below.
 
-![Frame from the generated 640 by 480 CCTV simulation](docs/demo_preview.jpg)
+![Measured color detector run with object boxes, IDs, count and speed overlays](docs/demo_live_preview.jpg)
 
-The generated clip is produced locally by the command above and is ignored by Git. The application server started, but browser inspection stopped after the existing assessment browser displayed a warning against switching windows. No screenshot of the live application is included.
+The generated input and annotated output videos are local files and are ignored by Git. The Streamlit server starts, but its page could not be inspected after the existing assessment browser displayed a warning against switching windows. The preview above is from the same detector/tracking/measurement modules run headlessly, not a browser screenshot.
 
 ## Architecture
 
@@ -58,6 +58,14 @@ python scripts/generate_demo.py
 streamlit run app.py
 ```
 
+For a rendered measurement clip and JSON summary without the dashboard:
+
+```powershell
+python scripts/run_demo.py --metres-per-pixel 0.0025
+```
+
+The demo app defaults to the HSV color detector. Choose `YOLO model` for general objects only after supplying weights trained for the site's products.
+
 YOLO weights are loaded by Ultralytics and may be downloaded on first launch. To use a camera, enter its index (usually `0`) in the sidebar. Invalid sources are surfaced in the UI. Configure the belt ROI and counting line in the code/config before deployment.
 
 ## Measurements and calibration
@@ -68,15 +76,15 @@ Belt speed is measured independently from sparse Lucas–Kanade flow in a dedica
 
 ## Simulation, testing and benchmarks
 
-`python scripts/generate_demo.py --frames 360 --scenario demo` writes `data/demo.mp4` and a separate `data/demo_truth.json`; profiles cover 19 conditions including acceleration, deceleration, stoppage, touching/irregular spacing, occlusion, lighting, object slip and low texture. Generated media is ignored by Git. Truth is used only in evaluation and never read by the app. The current suite reports 40 passing tests. Run `python scripts/evaluate_simulation.py data/demo.mp4 data/demo_truth.json` to create oracle-box synthetic metrics. The measured belt-flow microbenchmark, synthetic scenario metrics and detector benchmark are documented in [testing results](docs/testing.md). `python scripts/benchmark.py data/demo.mp4 --model data/yolov8n.pt` records inference throughput. Real-footage accuracy has not been measured. Synthetic and real footage results must be reported separately.
+`python scripts/generate_demo.py --frames 360 --scenario demo` writes `data/demo.mp4` and a separate `data/demo_truth.json`; profiles cover 19 conditions including acceleration, deceleration, stoppage, touching/irregular spacing, occlusion, lighting, object slip and low texture. Generated media is ignored by Git. Truth is used only in evaluation and never read by the app. The current suite reports 44 passing tests. Run `python scripts/evaluate_simulation.py data/demo.mp4 data/demo_truth.json --detector color` to score image-based detections; omit `--detector color` for oracle-box component evaluation. The measured belt-flow microbenchmark, synthetic scenario metrics and detector benchmark are documented in [testing results](docs/testing.md). `python scripts/benchmark.py data/demo.mp4 --model data/yolov8n.pt` records inference throughput. Real-footage accuracy has not been measured. Synthetic and real footage results must be reported separately.
 
 ## Performance and edge deployment
 
-The detector benchmark ran on the generated 640×480 clip with YOLOv8n and CPU-only Torch: 9.29 inference FPS and 421.5 MB peak process RSS over 60 frames, with zero detections at confidence 0.20. This is slower than the clip’s 30 FPS and shows the model/footage mismatch. The separate oracle-box estimator benchmark is not detector performance. CPU-only deployment, camera driver compatibility, thermal behavior, long-running memory use and dropped-frame behavior remain to be measured on a target edge device.
+The controlled HSV detector and measurement runner processed the generated clip at 132.1 FPS for its detector/tracker/count/flow section on this host; video encoding is excluded. On the same generated scene, image-derived detection precision was 94.8% and recall 99.4%, count precision/recall were 100% for three crossings, and object-speed MAE was 0.0232 m/s. These results apply only to the known simulator colors and geometry. YOLOv8n on CPU ran at 9.29 inference FPS with 421.5 MB peak process RSS over 60 frames, but detected none of the packages at confidence 0.20. This is slower than the clip’s 30 FPS and shows the model/footage mismatch. CPU-only site deployment, camera driver compatibility, thermal behavior, long-running memory use and dropped-frame behavior remain to be measured on the target device.
 
 ## Limitations and next steps
 
-The included IoU tracker is a lightweight baseline, not ByteTrack; touching objects and longer occlusions can cause ID switches. COCO YOLOv8n did not detect the simulated package shapes in the measured 60-frame sample, so the dashboard cannot count or track those objects with the current weights. The synthetic oracle-box metrics measure components, not the detector/application. Homography requires known belt-plane control points. Next steps are a ByteTrack integration, detector fine-tuning or model selection on site objects, precision/recall and MAE/RMSE evaluation, live footage validation, deployable calibration tooling and target-device benchmarking.
+The HSV detector is calibrated to the simulator’s saturated object colors and is not suitable for arbitrary products. The included IoU tracker is a lightweight baseline, not ByteTrack; touching objects and longer occlusions can cause ID switches. COCO YOLOv8n did not detect the simulated package shapes in the measured 60-frame sample, so general site use needs suitable trained weights. Homography requires known belt-plane control points. Next steps are a ByteTrack integration, detector fine-tuning or model selection on site objects, real CCTV validation, calibration tooling and target-device benchmarking.
 
 ## Repository layout
 

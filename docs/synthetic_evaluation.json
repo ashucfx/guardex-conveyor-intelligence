@@ -1,6 +1,14 @@
 {
   "scenario": "demo",
+  "detector_mode": "oracle",
   "validation": "synthetic oracle-box evaluation; not detector/application accuracy",
+  "detection": {
+    "true_objects": 806,
+    "predicted_objects": 806,
+    "true_positives_iou_0_5": 806,
+    "precision": 1.0,
+    "recall": 1.0
+  },
   "frames": 360,
   "counting": {
     "true_events": 3,
@@ -15,17 +23,17 @@
     "id_switches": 0
   },
   "object_speed_mps": {
-    "count": 1182,
-    "mae": 0.010352157360406245,
-    "rmse": 0.01777309125736504
+    "count": 800,
+    "mae": 0.01116562500000011,
+    "rmse": 0.01848088116811497
   },
   "belt_speed_mps": {
     "reliable_frames": 359,
     "availability": 0.9972222222222222,
     "count": 359,
-    "mae": 0.01702762712675217,
-    "rmse": 0.0291531262616913
+    "mae": 0.017027555800414006,
+    "rmse": 0.029153084829937777
   },
-  "evaluation_fps": 128.63390330182932,
-  "elapsed_seconds": 2.7986400999998295
+  "evaluation_fps": 135.3358477480311,
+  "elapsed_seconds": 2.6600491000008333
 }

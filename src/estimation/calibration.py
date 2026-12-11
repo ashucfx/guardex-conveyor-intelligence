@@ -30,7 +30,9 @@ class PlanarCalibration:
     ) -> "PlanarCalibration":
         """Fit image-to-belt-plane mapping robustly from at least four point pairs."""
         if len(image_points) != len(ground_points_m) or len(image_points) < 4:
-            raise ValueError("Provide at least four paired image and ground-plane points.")
+            raise ValueError(
+                "Provide at least four paired image and ground-plane points."
+            )
         matrix, inliers = cv2.findHomography(
             np.asarray(image_points, dtype=np.float32),
             np.asarray(ground_points_m, dtype=np.float32),
@@ -38,7 +40,9 @@ class PlanarCalibration:
             ransac_threshold_m,
         )
         if matrix is None or inliers is None or int(inliers.sum()) < 4:
-            raise ValueError("Could not fit a valid planar homography from these points.")
+            raise ValueError(
+                "Could not fit a valid planar homography from these points."
+            )
         return cls(matrix)
 
     @property

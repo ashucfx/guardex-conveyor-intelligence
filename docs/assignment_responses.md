@@ -12,7 +12,7 @@
 ## Technical approach talking points
 
 - The task is to measure three independent things from a fixed CCTV view: unique package crossings, each package's ground-plane velocity, and belt surface velocity. Tracking object motion alone cannot establish belt motion because objects may slide or stop while the belt continues.
-- The architecture separates measurement responsibilities. A detector proposes boxes; a tracker assigns temporal IDs; a stateful deadband crossing counter counts each ID once; object speed projects the bottom-centre through a homography and divides displacement by capture time.
+- The architecture separates measurement responsibilities. A detector proposes boxes; a tracker assigns temporal IDs; a stateful deadband crossing counter counts each ID once; object speed projects the bottom-centre through a homography and divides displacement by capture time. The demo uses explicit HSV color bands so its controlled objects can be detected without using the simulator annotations.
 - Belt speed uses a dedicated conveyor ROI and sparse Lucas–Kanade flow, masking current object boxes. Feature count and spatial consistency determine whether an estimate is reportable. Low texture or missing metric scale returns an unreliable state.
 - A planar homography is the preferred calibration where surveyed belt-plane points are available. A single local scale can support a bounded belt ROI but is less accurate under perspective. Camera movement invalidates calibration.
 - The simulator records timestamps, boxes, velocities, line crossings and belt state in a separate JSON artifact. The live app does not load that truth file.

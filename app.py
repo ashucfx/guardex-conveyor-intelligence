@@ -8,6 +8,7 @@ import numpy as np
 import streamlit as st
 
 from src.counting.counter import LineCounter
+from src.detection.color_blob_detector import ColorBlobDetector
 from src.detection.detector import YoloDetector
 from src.estimation.belt_speed import BeltSpeedEstimator
 from src.estimation.calibration import PlanarCalibration
@@ -23,8 +24,18 @@ st.caption("REAL-TIME MONITORING  •  PHYSICAL SPEED REQUIRES SITE CALIBRATION"
 with st.sidebar:
     st.subheader("Input and setup")
     source_name = st.text_input("Video file or camera index", "data/demo.mp4")
-    model_name = st.text_input("YOLO model", "yolov8n.pt")
+    detector_kind = st.selectbox(
+        "Detector",
+        ["Color segmentation (controlled demo)", "YOLO model"],
+    )
+    model_name = (
+        st.text_input("YOLO model path", "yolov8n.pt")
+        if detector_kind == "YOLO model"
+        else None
+    )
     confidence = st.slider("Detection confidence", 0.1, 0.9, 0.35, 0.05)
+    if detector_kind != "YOLO model":
+        st.caption("HSV detector; confidence value is measured foreground fill ratio.")
     belt_scale = st.number_input(
         "Metres per pixel at belt ROI",
         min_value=0.0,
@@ -35,6 +46,9 @@ with st.sidebar:
     line_x = st.slider("Counting line X", 0, 639, 320)
     roi_text = st.text_input("Belt ROI x1,y1,x2,y2", "80,120,560,390")
     homography_text = st.text_area("Pixel-to-ground homography (JSON, optional)", "")
+    st.caption(
+        "The generated demo has a known 0.0025 m/px scale. Other sources require site calibration."
+    )
     start = st.button("Start processing", type="primary")
     stop = st.button("Stop processing")
     reset = st.button("Reset object counter")
@@ -62,17 +76,28 @@ if start:
         )
         if matrix is not None and matrix.shape != (3, 3):
             raise ValueError("Homography must be a 3 by 3 JSON array.")
-        detector = YoloDetector(model_name, confidence=confidence)
+        is_demo_source = source_name.strip().replace("\\", "/") in {
+            "data/demo.mp4",
+            "./data/demo.mp4",
+        }
+        if detector_kind == "YOLO model":
+            detector = YoloDetector(model_name, confidence=confidence)
+        else:
+            detector = ColorBlobDetector(min_fill=max(0.45, confidence))
+        if matrix is None and is_demo_source:
+            matrix = np.diag([0.0025, 0.0025, 1.0])
+        effective_scale = belt_scale or (0.0025 if is_demo_source else None)
         video = VideoSource(source_name).open()
         st.session_state.pipeline = {
             "video": video,
             "detector": detector,
+            "detector_kind": detector_kind,
             "tracker": IoUTracker(),
             "counter": LineCounter(
                 ((line_x, 100), (line_x, 440)), direction="negative"
             ),
             "object_speed": ObjectSpeedEstimator(PlanarCalibration(matrix)),
-            "belt_speed": BeltSpeedEstimator(roi, belt_scale or None),
+            "belt_speed": BeltSpeedEstimator(roi, effective_scale),
             "started": time.monotonic(),
         }
     except (OSError, RuntimeError, ValueError) as exc:
@@ -110,10 +135,10 @@ def render_monitor():
         speeds[track.track_id] = speed
     line = state["counter"].line
     roi = state["belt_speed"].roi
-    draw_overlay(frame, visible, speeds, line, roi)
     estimate = state["belt_speed"].update(
         frame, timestamp, [track.box for track in visible]
     )
+    draw_overlay(frame, visible, speeds, line, roi)
     fps = 1 / max(time.perf_counter() - started, 1e-6)
     recent_speeds = [
         state["object_speed"].records[t.track_id].speed_mps
@@ -146,7 +171,7 @@ def render_monitor():
     metrics[6].metric("Processing FPS", f"{fps:.1f}")
     st.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), use_container_width=True)
     st.caption(
-        f"Source: active · tracking: {len(visible)} detections · belt flow: {estimate.reason} · calibrated object speed is shown per ID"
+        f"Source: active · detector: {state['detector_kind']} · tracking: {len(visible)} detections · belt flow: {estimate.reason}"
     )
 
 

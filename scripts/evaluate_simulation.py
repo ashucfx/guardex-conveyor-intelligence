@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.counting.counter import LineCounter
+from src.detection.color_blob_detector import ColorBlobDetector
 from src.detection.detector import Detection
 from src.estimation.belt_speed import BeltSpeedEstimator
 from src.estimation.calibration import PlanarCalibration
@@ -34,7 +35,12 @@ def error_metrics(errors):
     }
 
 
-def evaluate(video_path: Path, truth_path: Path, output_path: Path):
+def evaluate(
+    video_path: Path,
+    truth_path: Path,
+    output_path: Path,
+    detector_mode: str = "oracle",
+):
     truth = json.loads(truth_path.read_text(encoding="utf-8"))
     rows_by_frame = {}
     for row in truth["objects"]:
@@ -46,7 +52,11 @@ def evaluate(video_path: Path, truth_path: Path, output_path: Path):
     calibration = PlanarCalibration(np.diag([scale, scale, 1.0]))
     object_speed = ObjectSpeedEstimator(calibration)
     belt_speed = BeltSpeedEstimator((80, 120, 560, 390), scale)
+    color_detector = ColorBlobDetector() if detector_mode == "color" else None
     count_event_ids = []
+    true_positive_boxes = 0
+    predicted_boxes = 0
+    true_boxes = 0
     object_errors = []
     belt_errors = []
     track_ids_by_truth = {}
@@ -59,10 +69,32 @@ def evaluate(video_path: Path, truth_path: Path, output_path: Path):
             if frame is None:
                 break
             n = frame_count
-            rows = rows_by_frame.get(n, [])
-            detections = [Detection(tuple(row["box"]), 1.0, 0) for row in rows]
+            rows = [
+                row
+                for row in rows_by_frame.get(n, [])
+                if 80 <= (row["box"][0] + row["box"][2]) / 2 <= 560
+                and 120 <= (row["box"][1] + row["box"][3]) / 2 <= 390
+            ]
+            if detector_mode == "color":
+                detections = color_detector.detect(frame, (80, 120, 560, 390))
+            else:
+                detections = [Detection(tuple(row["box"]), 1.0, 0) for row in rows]
+            predicted_boxes += len(detections)
+            true_boxes += len(rows)
+            unmatched_truth = set(range(len(rows)))
+            for detection in detections:
+                candidates = sorted(
+                    (
+                        (iou(detection.box, rows[index]["box"]), index)
+                        for index in unmatched_truth
+                    ),
+                    reverse=True,
+                )
+                if candidates and candidates[0][0] >= 0.5:
+                    true_positive_boxes += 1
+                    unmatched_truth.remove(candidates[0][1])
             tracks = tracker.update(detections, timestamp)
-            current_boxes = [row["box"] for row in rows]
+            current_boxes = [detection.box for detection in detections]
             belt = belt_speed.update(frame, timestamp, current_boxes)
             expected_belt = truth["frames"][n]["belt_velocity_mps"]
             if belt.reliable:
@@ -70,22 +102,24 @@ def evaluate(video_path: Path, truth_path: Path, output_path: Path):
             for track in tracks:
                 if track.missed:
                     continue
+                point = ((track.box[0] + track.box[2]) / 2, track.box[3])
+                speed = object_speed.update(track.track_id, point, timestamp)
                 match = max(
                     rows, key=lambda row: iou(track.box, row["box"]), default=None
                 )
-                if match is None or iou(track.box, match["box"]) < 0.5:
+                if match is not None and iou(track.box, match["box"]) < 0.5:
+                    match = None
+                if speed is not None and match is not None:
+                    object_errors.append(speed - match["velocity_mps"])
+                if counter.update(track.track_id, point):
+                    count_event_ids.append(match["id"] if match is not None else None)
+                if match is None:
                     continue
                 object_id = match["id"]
                 old_track = track_ids_by_truth.get(object_id)
                 if old_track is not None and old_track != track.track_id:
                     id_switches += 1
                 track_ids_by_truth[object_id] = track.track_id
-                point = ((track.box[0] + track.box[2]) / 2, track.box[3])
-                speed = object_speed.update(track.track_id, point, timestamp)
-                if speed is not None:
-                    object_errors.append(speed - match["velocity_mps"])
-                if counter.update(track.track_id, point):
-                    count_event_ids.append(object_id)
             frame_count += 1
     elapsed = time.perf_counter() - started
     true_events = len(truth["crossings"])
@@ -94,7 +128,21 @@ def evaluate(video_path: Path, truth_path: Path, output_path: Path):
     recall = tp / true_events if true_events else 1.0
     report = {
         "scenario": truth["scenario"],
-        "validation": "synthetic oracle-box evaluation; not detector/application accuracy",
+        "detector_mode": detector_mode,
+        "validation": (
+            "synthetic image detector evaluation; truth used only for scoring"
+            if detector_mode == "color"
+            else "synthetic oracle-box evaluation; not detector/application accuracy"
+        ),
+        "detection": {
+            "true_objects": true_boxes,
+            "predicted_objects": predicted_boxes,
+            "true_positives_iou_0_5": true_positive_boxes,
+            "precision": true_positive_boxes / predicted_boxes
+            if predicted_boxes
+            else 0.0,
+            "recall": true_positive_boxes / true_boxes if true_boxes else 1.0,
+        },
         "frames": frame_count,
         "counting": {
             "true_events": true_events,
@@ -128,8 +176,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("video", type=Path)
     parser.add_argument("truth", type=Path)
+    parser.add_argument("--detector", choices=["oracle", "color"], default="oracle")
     parser.add_argument(
         "--output", type=Path, default=Path("docs/synthetic_evaluation.json")
     )
     args = parser.parse_args()
-    print(json.dumps(evaluate(args.video, args.truth, args.output), indent=2))
+    print(
+        json.dumps(
+            evaluate(args.video, args.truth, args.output, args.detector), indent=2
+        )
+    )

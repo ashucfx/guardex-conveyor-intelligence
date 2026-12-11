@@ -1,0 +1,39 @@
+{
+  "scenario": "demo",
+  "detector_mode": "color",
+  "validation": "synthetic image detector evaluation; truth used only for scoring",
+  "detection": {
+    "true_objects": 806,
+    "predicted_objects": 845,
+    "true_positives_iou_0_5": 801,
+    "precision": 0.9479289940828403,
+    "recall": 0.9937965260545906
+  },
+  "frames": 360,
+  "counting": {
+    "true_events": 3,
+    "predicted_events": 3,
+    "true_positive_by_object_id": 3,
+    "precision": 1.0,
+    "recall": 1.0,
+    "duplicate_events": 0
+  },
+  "tracking": {
+    "observed_truth_ids": 6,
+    "id_switches": 0
+  },
+  "object_speed_mps": {
+    "count": 801,
+    "mae": 0.023232551715734465,
+    "rmse": 0.04299920970635231
+  },
+  "belt_speed_mps": {
+    "reliable_frames": 359,
+    "availability": 0.9972222222222222,
+    "count": 359,
+    "mae": 0.01702751811998471,
+    "rmse": 0.029153135250964853
+  },
+  "evaluation_fps": 117.6427337229789,
+  "elapsed_seconds": 3.060112500001196
+}
