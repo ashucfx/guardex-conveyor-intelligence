@@ -1,0 +1,23 @@
+video:
+  source: "data/demo.mp4"
+  target_fps: 15
+detection:
+  model: "yolov8n.pt"
+  confidence: 0.35
+  iou: 0.45
+  imgsz: 640
+  classes: null
+tracking:
+  max_lost_seconds: 1.0
+counting:
+  line: [[320, 100], [320, 440]]
+  direction: "left_to_right"
+calibration:
+  # Configure after measuring the belt plane. None disables metric units.
+  belt_width_m: null
+  belt_width_px: null
+  homography: null
+belt_motion:
+  roi: [80, 100, 560, 450]
+  min_features: 12
+  smoothing_seconds: 0.7

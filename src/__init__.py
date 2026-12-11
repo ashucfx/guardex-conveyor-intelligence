@@ -1,0 +1,1 @@
+"""Guardex conveyor monitoring components."""
