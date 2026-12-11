@@ -5,6 +5,7 @@ import numpy as np
 
 from src.detection.detector import YoloDetector
 
+
 class Tensor:
     def __init__(self, values):
         self.values = np.asarray(values)
@@ -14,6 +15,7 @@ class Tensor:
 
     def numpy(self):
         return self.values
+
 
 def test_detector_applies_roi_offset_and_returns_confidence(monkeypatch):
     calls = {}

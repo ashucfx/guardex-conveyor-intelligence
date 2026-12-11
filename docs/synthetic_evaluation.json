@@ -1,0 +1,31 @@
+{
+  "scenario": "demo",
+  "validation": "synthetic oracle-box evaluation; not detector/application accuracy",
+  "frames": 360,
+  "counting": {
+    "true_events": 3,
+    "predicted_events": 3,
+    "true_positive_by_object_id": 3,
+    "precision": 1.0,
+    "recall": 1.0,
+    "duplicate_events": 0
+  },
+  "tracking": {
+    "observed_truth_ids": 6,
+    "id_switches": 0
+  },
+  "object_speed_mps": {
+    "count": 1182,
+    "mae": 0.010352157360406245,
+    "rmse": 0.01777309125736504
+  },
+  "belt_speed_mps": {
+    "reliable_frames": 359,
+    "availability": 0.9972222222222222,
+    "count": 359,
+    "mae": 0.01702762712675217,
+    "rmse": 0.0291531262616913
+  },
+  "evaluation_fps": 128.63390330182932,
+  "elapsed_seconds": 2.7986400999998295
+}
